@@ -1,56 +1,85 @@
 #include "pendulumwidget.h"
 
-#include <QPaintEvent>
-#include <QPainter>
-#include <QtMath>
+#include "pendulumview.h"
+
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QLabel>
+#include <QSlider>
+#include <QString>
+#include <QVBoxLayout>
+
+namespace
+{
+constexpr int kLengthMinCm = 50;
+constexpr int kLengthMaxCm = 200;
+constexpr int kDampingMin = 0;
+constexpr int kDampingMax = 100;
+constexpr double kLengthScale = 0.01;   // centimeters to meters
+constexpr double kDampingScale = 0.001; // slider units to damping factor
+}
 
 PendulumWidget::PendulumWidget(QWidget *parent)
     : QWidget(parent)
 {
     setWindowTitle("Pendulum Simulator");
-    setMinimumSize(400, 400);
 
-    connect(&m_timer, &QTimer::timeout, this, &PendulumWidget::advanceSimulation);
-    m_timer.start(static_cast<int>(m_timeStep * 1000.0));
+    m_view = new PendulumView(this);
+
+    m_lengthSlider = new QSlider(Qt::Horizontal, this);
+    m_lengthSlider->setRange(kLengthMinCm, kLengthMaxCm);
+    m_lengthSlider->setValue(100);
+    m_lengthSlider->setTickPosition(QSlider::TicksBelow);
+
+    m_dampingSlider = new QSlider(Qt::Horizontal, this);
+    m_dampingSlider->setRange(kDampingMin, kDampingMax);
+    m_dampingSlider->setValue(static_cast<int>(0.02 / kDampingScale));
+    m_dampingSlider->setTickPosition(QSlider::TicksBelow);
+
+    m_lengthLabel = new QLabel(this);
+    m_dampingLabel = new QLabel(this);
+
+    auto *formLayout = new QFormLayout;
+    formLayout->addRow("Length", m_lengthSlider);
+    formLayout->addRow(QString(), m_lengthLabel);
+    formLayout->addRow("Damping", m_dampingSlider);
+    formLayout->addRow(QString(), m_dampingLabel);
+
+    auto *controlsGroup = new QGroupBox("Simulation Controls", this);
+    controlsGroup->setLayout(formLayout);
+
+    auto *layout = new QVBoxLayout(this);
+    layout->addWidget(m_view, 1);
+    layout->addWidget(controlsGroup);
+    setLayout(layout);
+
+    connect(m_lengthSlider, &QSlider::valueChanged, this, &PendulumWidget::handleLengthChanged);
+    connect(m_dampingSlider, &QSlider::valueChanged, this, &PendulumWidget::handleDampingChanged);
+
+    handleLengthChanged(m_lengthSlider->value());
+    handleDampingChanged(m_dampingSlider->value());
 }
 
-void PendulumWidget::paintEvent(QPaintEvent *event)
+void PendulumWidget::handleLengthChanged(int value)
 {
-    QWidget::paintEvent(event);
-
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.fillRect(rect(), QColor(245, 245, 245));
-
-    const QPointF pivot(width() / 2.0, height() / 4.0);
-    const QPointF bob(
-        pivot.x() + m_lengthPixels * qSin(m_angle),
-        pivot.y() + m_lengthPixels * qCos(m_angle)
-    );
-
-    painter.setPen(QPen(Qt::black, 3.0));
-    painter.drawLine(pivot, bob);
-
-    painter.setBrush(Qt::darkGray);
-    painter.setPen(Qt::NoPen);
-    painter.drawEllipse(pivot, 6, 6);
-
-    painter.setBrush(QColor(200, 50, 50));
-    painter.drawEllipse(bob, 14, 14);
+    const double lengthMeters = value * kLengthScale;
+    m_view->setLengthMeters(lengthMeters);
+    updateLengthLabel(lengthMeters);
 }
 
-void PendulumWidget::advanceSimulation()
+void PendulumWidget::handleDampingChanged(int value)
 {
-    stepSimulation();
-    update();
+    const double damping = value * kDampingScale;
+    m_view->setDamping(damping);
+    updateDampingLabel(damping);
 }
 
-void PendulumWidget::stepSimulation()
+void PendulumWidget::updateLengthLabel(double meters)
 {
-    // Simple Euler integration for angular motion of a pendulum.
-    const double angularAcceleration = - (m_gravity / m_lengthMeters) * qSin(m_angle);
+    m_lengthLabel->setText(QStringLiteral("Current: %1 m").arg(meters, 0, 'f', 2));
+}
 
-    m_angularVelocity += angularAcceleration * m_timeStep;
-    m_angularVelocity *= (1.0 - m_damping * m_timeStep); // introduce light damping
-    m_angle += m_angularVelocity * m_timeStep;
+void PendulumWidget::updateDampingLabel(double damping)
+{
+    m_dampingLabel->setText(QStringLiteral("Current: %1").arg(damping, 0, 'f', 3));
 }

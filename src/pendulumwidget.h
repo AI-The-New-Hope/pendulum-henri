@@ -1,7 +1,10 @@
 #pragma once
 
-#include <QTimer>
 #include <QWidget>
+
+class QLabel;
+class QSlider;
+class PendulumView;
 
 class PendulumWidget : public QWidget
 {
@@ -10,21 +13,17 @@ class PendulumWidget : public QWidget
 public:
     explicit PendulumWidget(QWidget *parent = nullptr);
 
-protected:
-    void paintEvent(QPaintEvent *event) override;
-
 private slots:
-    void advanceSimulation();
+    void handleLengthChanged(int value);
+    void handleDampingChanged(int value);
 
 private:
-    void stepSimulation();
+    void updateLengthLabel(double meters);
+    void updateDampingLabel(double damping);
 
-    QTimer m_timer;
-    double m_angle = 0.6;             // initial angle in radians
-    double m_angularVelocity = 0.0;   // angular velocity in rad/s
-    const double m_lengthMeters = 1.0;
-    const double m_gravity = 9.81;
-    const double m_damping = 0.02;    // simple proportional damping
-    const double m_timeStep = 1.0 / 60.0;
-    const double m_lengthPixels = 180.0;
+    PendulumView *m_view = nullptr;
+    QSlider *m_lengthSlider = nullptr;
+    QSlider *m_dampingSlider = nullptr;
+    QLabel *m_lengthLabel = nullptr;
+    QLabel *m_dampingLabel = nullptr;
 };

@@ -14,6 +14,7 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
 set(SRC_FILES
     src/main.cpp
     src/pendulumwidget.cpp
+    src/pendulumview.cpp
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
